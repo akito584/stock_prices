@@ -1,0 +1,55 @@
+services:
+  # 1. Database Service
+  db:
+    image: postgres:15-alpine
+    container_name: market_db
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - ./.pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432" # Host:Container
+    networks:
+      - backend-network
+
+  # 2. Dashboard Service (pgAdmin4)
+  dashboard:
+    image: dpage/pgadmin4
+    container_name: market_dashboard
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
+    ports:
+      - "8080:80"
+    depends_on:
+      - db
+    networks:
+      - backend-network
+
+  # 3. Trader Service (Python Bot)
+  trader:
+    build:
+      context: ./trader
+      dockerfile: Dockerfile
+    container_name: market_trader
+    volumes:
+      # Hot Reloading: Host's source code maps to Container's /app/src
+      - ./trader/src:/app/src
+    environment:
+      # Connect to DB service by service name 'db'
+      DB_HOST: db
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: ${POSTGRES_DB}
+    depends_on:
+      - db
+    networks:
+      - backend-network
+
+networks:
+  backend-network:
+    driver: bridge
