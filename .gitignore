@@ -1,0 +1,16 @@
+# Docker & DB volumes
+.pgdata/
+postgres_data/
+__pycache__/
+*.pyc
+
+# Environment variables
+.env
+
+# OS specific
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
