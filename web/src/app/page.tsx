@@ -1,50 +1,32 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
-import { format } from 'date-fns';
-
-type PriceData = {
-    timestamp: number;
-    price: number;
-    type: 'history' | 'prediction';
-};
+import { useMarketData } from '../hooks/useMarketData';
+import PriceChart from '../components/PriceChart';
+import StatusPanel from '../components/StatusPanel';
 
 export default function Home() {
-    const [data, setData] = useState<PriceData[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+    const { data, loading, error, lastUpdated } = useMarketData();
 
-    const fetchData = async () => {
-        try {
-            const res = await fetch('/api/prices');
-            const json = await res.json();
-            if (json.data) {
-                setData(json.data);
-                setLastUpdated(new Date());
-            }
-        } catch (e) {
-            console.error(e);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        fetchData(); // Initial fetch
-        const interval = setInterval(fetchData, 10000); // Poll every 10s
-        return () => clearInterval(interval);
-    }, []);
-
-    // Calculate formatted stats
+    // Current Price Calculation
     const currentPrice = data.length > 0
         ? data.filter(d => d.type === 'history').slice(-1)[0]?.price
         : 0;
 
-    // Format huge numbers to JPY
     const formatJPY = (val: number) => {
         return new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' }).format(val);
     };
+
+    if (error) {
+        return (
+            <main className="min-h-screen bg-slate-900 text-red-400 flex items-center justify-center p-8">
+                <div className="text-center">
+                    <h1 className="text-2xl font-bold mb-2">SYSTEM FAILURE</h1>
+                    <p>{error}</p>
+                    <p className="text-sm text-slate-500 mt-4">Check database connection or API logs.</p>
+                </div>
+            </main>
+        );
+    }
 
     return (
         <main className="min-h-screen bg-slate-900 text-slate-100 p-8 font-mono">
@@ -62,9 +44,6 @@ export default function Home() {
                     <div className="text-xs text-slate-500">CURRENT PRICE</div>
                     <div className="text-4xl font-bold text-green-400 tracking-tighter">
                         {currentPrice ? formatJPY(currentPrice) : 'LOADING...'}
-                    </div>
-                    <div className="text-xs text-slate-500 mt-1">
-                        Last Updated: {lastUpdated?.toLocaleTimeString()}
                     </div>
                 </div>
             </header>
@@ -89,87 +68,12 @@ export default function Home() {
                         </div>
                     </div>
 
-                    <div className="h-[400px] w-full">
-                        {loading ? (
-                            <div className="h-full flex items-center justify-center text-slate-500 animate-pulse">
-                                INITIALIZING NEURAL LINK...
-                            </div>
-                        ) : (
-                            <ResponsiveContainer width="100%" height="100%">
-                                <LineChart data={data}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                                    <XAxis
-                                        dataKey="timestamp"
-                                        type="number"
-                                        domain={['auto', 'auto']}
-                                        tickFormatter={(unix) => format(new Date(unix * 1000), 'HH:mm')}
-                                        stroke="#94a3b8"
-                                        tick={{ fontSize: 12 }}
-                                    />
-                                    <YAxis
-                                        domain={['auto', 'auto']}
-                                        stroke="#94a3b8"
-                                        tickFormatter={(val) => `¥${(val / 1000000).toFixed(2)}M`}
-                                        tick={{ fontSize: 12 }}
-                                        width={80}
-                                    />
-                                    <Tooltip
-                                        contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', color: '#f1f5f9' }}
-                                        labelFormatter={(unix) => format(new Date(unix * 1000), 'yyyy-MM-dd HH:mm:ss')}
-                                        formatter={(val: number) => [formatJPY(val), 'Price']}
-                                    />
-                                    {/* History Line */}
-                                    <Line
-                                        type="monotone"
-                                        dataKey="price"
-                                        stroke="#22d3ee"
-                                        strokeWidth={2}
-                                        dot={false}
-                                        activeDot={{ r: 6 }}
-                                        isAnimationActive={false}
-                                    // Filter logic handled in component (or render two lines if needed)
-                                    />
-                                    {/* Prediction Line (Visualized by splitting data or using different styling is complex in one Line component,
-                      so we accept simple rendering for now, distinguishing by 'type' in tooltip ideally, 
-                      or adding a reference line at 'now') */}
-                                    <ReferenceLine x={Date.now() / 1000} stroke="#facc15" strokeDasharray="3 3" label={{ value: "NOW", fill: "#facc15", position: 'insideTopRight' }} />
-                                </LineChart>
-                            </ResponsiveContainer>
-                        )}
-                    </div>
+                    <PriceChart data={data} loading={loading} />
                 </div>
 
                 {/* Status Panel */}
                 <div className="lg:col-span-1 space-y-6">
-                    <div className="bg-slate-800 rounded-xl p-6 border border-slate-700">
-                        <h3 className="text-slate-400 text-sm mb-4">SYSTEM STATUS</h3>
-                        <div className="space-y-4">
-                            <div className="flex justify-between items-center">
-                                <span>Database</span>
-                                <span className="text-green-400 font-bold text-sm">ONLINE</span>
-                            </div>
-                            <div className="flex justify-between items-center">
-                                <span>Trader Bot</span>
-                                <span className="text-green-400 font-bold text-sm">ACTIVE</span>
-                            </div>
-                            <div className="flex justify-between items-center">
-                                <span>AI Engine</span>
-                                <span className="text-yellow-400 font-bold text-sm">LEARNING</span>
-                            </div>
-                        </div>
-
-                        <div className="mt-6 pt-6 border-t border-slate-700">
-                            <h4 className="text-xs text-slate-500 mb-2">NEXT PREDICTION</h4>
-                            <div className="text-xl font-mono text-yellow-400">
-                                {data.length > 0 && data[data.length - 1].type === 'prediction'
-                                    ? formatJPY(data[data.length - 1].price)
-                                    : 'Computing...'}
-                            </div>
-                            <div className="text-xs text-slate-500 text-right mt-1">
-                                Target: +10 min
-                            </div>
-                        </div>
-                    </div>
+                    <StatusPanel data={data} lastUpdated={lastUpdated} />
                 </div>
             </div>
         </main>

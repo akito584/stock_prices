@@ -1,11 +1,11 @@
 import { Pool } from 'pg';
 
 const pool = new Pool({
-    user: process.env.PGUSER || 'user',
-    password: process.env.PGPASSWORD || 'password',
-    host: process.env.PGHOST || 'db',
+    user: process.env.PGUSER,
+    password: process.env.PGPASSWORD,
+    host: process.env.PGHOST,
     port: parseInt(process.env.PGPORT || '5432'),
-    database: process.env.PGDATABASE || 'market_db',
+    database: process.env.PGDATABASE,
     ssl: false
 });
 
